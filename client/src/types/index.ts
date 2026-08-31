@@ -8,6 +8,8 @@ export interface Seat {
   studentRollNo?: string;
   studentName?: string;
   studentEmail?: string;
+  isAway?: boolean;
+  awayAt?: string; // ISO timestamp
 }
 
 export interface Table {

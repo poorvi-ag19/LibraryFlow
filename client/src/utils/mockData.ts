@@ -155,3 +155,48 @@ export const calculateRoomStats = (room: Room): RoomStats => {
     occupancyRate,
   };
 };
+
+/**
+ * Dynamically generates 500 mock student profiles for testing search functionality
+ */
+export const generateMockStudentRegistry = (): Record<string, { name: string; email: string; branch: string; year: string }> => {
+  const registry: Record<string, { name: string; email: string; branch: string; year: string }> = {};
+  const branches = [
+    'Computer Science & Engineering',
+    'Electronics Engineering',
+    'Mechanical Engineering',
+    'Civil Engineering',
+    'Chemical Engineering',
+    'Metallurgical Engineering',
+    'Electrical Engineering',
+    'Pharmaceutical Engineering'
+  ];
+  const firstNames = ['Aarav', 'Vihaan', 'Aditya', 'Sai', 'Arjun', 'Kabir', 'Rohan', 'Krishna', 'Ishaan', 'Dev', 'Ananya', 'Diya', 'Ira', 'Sana', 'Kiara', 'Aanya', 'Riya', 'Pari', 'Sanya', 'Meera'];
+  const lastNames = ['Sharma', 'Verma', 'Iyer', 'Patel', 'Sen', 'Gupta', 'Kumar', 'Singh', 'Joshi', 'Mehta', 'Nair', 'Reddy', 'Rao', 'Das', 'Choudhury', 'Banerjee', 'Mishra', 'Pandey', 'Saxena', 'Trivedi'];
+  const years = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+
+  // Generate 500 students with realistic roll numbers
+  for (let i = 1; i <= 500; i++) {
+    const yearPrefix = 20 + Math.floor(Math.random() * 4); // years 2020-2023 (prefix 20, 21, 22, 23)
+    const rollSuffix = String(i).padStart(3, '0');
+    const rollNo = `${yearPrefix}12${rollSuffix}`; // e.g., 2112001
+    
+    const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+    const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+    const name = `${firstName} ${lastName}`;
+    
+    const branch = branches[Math.floor(Math.random() * branches.length)];
+    const year = years[2024 - (2000 + yearPrefix)] || '3rd Year';
+    
+    const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}.${branch.split(' ')[0].toLowerCase()}${yearPrefix}@itbhu.ac.in`;
+    
+    registry[rollNo] = { name, email, branch, year };
+  }
+  
+  // Hardcode specific test profiles
+  registry['2112345'] = { name: 'Aditya Agarwal', email: 'aditya.agarwal.cse21@itbhu.ac.in', branch: 'Computer Science & Engineering', year: '3rd Year' };
+  registry['2112001'] = { name: 'Aarav Sharma', email: 'aarav.sharma.cse21@itbhu.ac.in', branch: 'Computer Science & Engineering', year: '3rd Year' };
+  registry['2112002'] = { name: 'Ananya Iyer', email: 'ananya.iyer.ece21@itbhu.ac.in', branch: 'Electronics Engineering', year: '3rd Year' };
+
+  return registry;
+};

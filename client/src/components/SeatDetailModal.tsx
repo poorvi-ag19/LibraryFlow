@@ -1,18 +1,12 @@
-import React, { useState } from 'react';
-import { X, Armchair, User, Mail, GraduationCap, Loader2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Armchair, User, Mail, GraduationCap, Loader2, Clock, RotateCcw } from 'lucide-react';
 import type { Seat } from '../types';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../utils/firebase';
+import { db, auth, isFirebaseConfigured } from '../utils/firebase';
+import { generateMockStudentRegistry } from '../utils/mockData';
 
-// Local mock database of students for instant testing/demoing
-const MOCK_STUDENT_REGISTRY: Record<string, { name: string; email: string; branch: string; year: string }> = {
-  '2112001': { name: 'Aarav Sharma', email: 'aarav.sharma.cse21@itbhu.ac.in', branch: 'Computer Science & Engineering', year: '3rd Year' },
-  '2112002': { name: 'Ananya Iyer', email: 'ananya.iyer.ece21@itbhu.ac.in', branch: 'Electronics Engineering', year: '3rd Year' },
-  '2212003': { name: 'Ishaan Patel', email: 'ishaan.patel.me22@itbhu.ac.in', branch: 'Mechanical Engineering', year: '2nd Year' },
-  '2312004': { name: 'Diya Sen', email: 'diya.sen.civil23@itbhu.ac.in', branch: 'Civil Engineering', year: '1st Year' },
-  '2012005': { name: 'Rohan Verma', email: 'rohan.verma.met20@itbhu.ac.in', branch: 'Metallurgical Engineering', year: '4th Year' },
-  '2112345': { name: 'Aditya Agarwal', email: 'aditya.agarwal.cse21@itbhu.ac.in', branch: 'Computer Science & Engineering', year: '3rd Year' }
-};
+// Local mock database of 500+ students for instant testing/demoing
+const MOCK_STUDENT_REGISTRY = generateMockStudentRegistry();
 
 interface SeatDetailModalProps {
   seat: Seat | null;
@@ -22,6 +16,7 @@ interface SeatDetailModalProps {
   onClose: () => void;
   onAllot?: (rollNo: string, name: string, email: string) => Promise<void>;
   onVacate?: () => Promise<void>;
+  onMarkAway?: (seatId: string, isAway: boolean) => Promise<void>;
 }
 
 export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
@@ -32,6 +27,7 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
   onClose,
   onAllot,
   onVacate,
+  onMarkAway,
 }) => {
   const [rollNo, setRollNo] = useState('');
   const [studentName, setStudentName] = useState('');
@@ -49,6 +45,46 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Time remaining state for countdown timer
+  const [timeLeft, setTimeLeft] = useState<number>(0);
+
+  // Countdown timer for away seats
+  useEffect(() => {
+    if (!seat || !seat.isOccupied || !seat.isAway || !seat.awayAt) return;
+
+    const updateTimer = () => {
+      const isDemoMode = !isFirebaseConfigured || auth.currentUser === null;
+      const limitMs = isDemoMode ? 60 * 1000 : 60 * 60 * 1000;
+      const elapsedMs = Date.now() - new Date(seat.awayAt || '').getTime();
+      const remaining = Math.max(0, limitMs - elapsedMs);
+      setTimeLeft(remaining);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [seat]);
+
+  const formatTimeLeft = (ms: number) => {
+    const totalSecs = Math.floor(ms / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const handleMarkAwayClick = async (isAway: boolean) => {
+    if (!seat || !onMarkAway) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onMarkAway(seat.id, isAway);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update seat status. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSearchStudent = async () => {
     const cleanRoll = rollNo.trim().toUpperCase();
@@ -212,16 +248,22 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
 
           {/* Seat Status Row */}
           <div className="flex items-center justify-between rounded-2xl bg-slate-50/50 p-4 border border-slate-100 dark:bg-slate-900/50 dark:border-slate-800">
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-350">
+            <span className="text-sm font-medium text-slate-600 dark:text-slate-355">
               Current Status
             </span>
             <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold ${
               seat.isOccupied
-                ? 'bg-rose-500/10 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400'
+                ? seat.isAway
+                  ? 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400'
+                  : 'bg-rose-500/10 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400'
                 : 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
             }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${seat.isOccupied ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-              {seat.isOccupied ? 'Occupied' : 'Available'}
+              <span className={`h-1.5 w-1.5 rounded-full ${
+                seat.isOccupied
+                  ? seat.isAway ? 'bg-amber-500' : 'bg-rose-500'
+                  : 'bg-emerald-500'
+              }`} />
+              {seat.isOccupied ? (seat.isAway ? 'Temporarily Away' : 'Occupied') : 'Available'}
             </span>
           </div>
 
@@ -276,22 +318,68 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
                   </div>
                 )}
 
-                <div className="mt-2 flex gap-3">
-                  <button
-                    onClick={onClose}
-                    disabled={submitting}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleVacateClick}
-                    disabled={submitting}
-                    className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-rose-600/10 hover:bg-rose-500 hover:shadow-rose-600/25 transition-all disabled:opacity-50"
-                  >
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Vacate Seat
-                  </button>
+                {/* Away Details Countdown Card */}
+                {seat.isAway && (
+                  <div className="flex flex-col gap-2 rounded-2xl border border-amber-100 bg-amber-50/20 p-4 dark:border-amber-900/30 dark:bg-amber-950/10 text-xs">
+                    <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400">
+                      <Clock className="h-4 w-4" />
+                      <span>Student is Away</span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mt-1">
+                      <span>Left Seat at:</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {new Date(seat.awayAt || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                      <span>Auto-vacates in:</span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400 animate-pulse">
+                        {formatTimeLeft(timeLeft)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 mt-2">
+                  {/* Away Status Toggle Button */}
+                  {seat.isAway ? (
+                    <button
+                      onClick={() => handleMarkAwayClick(false)}
+                      disabled={submitting}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-sm font-semibold text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-400 dark:hover:bg-amber-900/40 transition-colors disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Mark Student Returned
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleMarkAwayClick(true)}
+                      disabled={submitting}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                    >
+                      <Clock className="h-4 w-4 text-slate-400" />
+                      Mark Student Away
+                    </button>
+                  )}
+
+                  {/* Cancel & Vacate Actions */}
+                  <div className="flex gap-3">
+                    <button
+                      onClick={onClose}
+                      disabled={submitting}
+                      className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleVacateClick}
+                      disabled={submitting}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white shadow-sm shadow-rose-600/10 hover:bg-rose-500 hover:shadow-rose-600/25 transition-all disabled:opacity-50"
+                    >
+                      {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Vacate Seat
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -410,13 +498,13 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
                 <div className="flex flex-col gap-3">
                   {seat.occupiedAt && (
                     <div className="flex flex-col gap-2 rounded-2xl border border-slate-100 bg-slate-50/30 p-4 dark:border-slate-800 dark:bg-slate-900/30 text-xs">
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center justify-between text-slate-505 dark:text-slate-400">
                         <span>Occupied For:</span>
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {getOccupancyDuration(seat.occupiedAt)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center justify-between text-slate-505 dark:text-slate-400">
                         <span>Occupation Time:</span>
                         <span className="font-semibold text-slate-855 dark:text-slate-300">
                           {new Date(seat.occupiedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -424,15 +512,34 @@ export const SeatDetailModal: React.FC<SeatDetailModalProps> = ({
                       </div>
                     </div>
                   )}
-                  <div className="rounded-2xl border border-slate-150 bg-slate-50/30 p-4 dark:border-slate-800 dark:bg-slate-900/30 flex flex-col gap-2 text-xs">
-                    <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                      Occupant Details
-                    </span>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Allotted Roll Number:</span>
-                      <span className="font-mono font-bold text-slate-950 dark:text-white">{seat.studentRollNo || 'N/A'}</span>
+
+                  {seat.isAway ? (
+                    <div className="flex flex-col gap-2 rounded-2xl border border-amber-100 bg-amber-50/20 p-4 dark:border-amber-900/30 dark:bg-amber-950/10 text-xs">
+                      <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400">
+                        <Clock className="h-4 w-4" />
+                        <span>Occupant is Temporarily Away</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        This seat is reserved for another student who has stepped away. It will become vacant automatically if they do not return.
+                      </p>
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mt-1 pt-1 border-t border-amber-100/50 dark:border-amber-900/20">
+                        <span>Auto-vacates in:</span>
+                        <span className="font-bold text-amber-600 dark:text-amber-450 animate-pulse">
+                          {formatTimeLeft(timeLeft)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="rounded-2xl border border-slate-150 bg-slate-50/30 p-4 dark:border-slate-800 dark:bg-slate-900/30 flex flex-col gap-2 text-xs">
+                      <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                        Occupant Details
+                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-505">Allotted Roll Number:</span>
+                        <span className="font-mono font-bold text-slate-950 dark:text-white">{seat.studentRollNo || 'N/A'}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 // STUDENT VIEW: AVAILABLE SEAT INFO

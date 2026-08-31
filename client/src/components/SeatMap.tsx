@@ -59,18 +59,26 @@ export const SeatMap: React.FC<SeatMapProps> = ({
             onClick={() => onSeatSelect(seat)}
             className={`relative flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-bold transition-all duration-200 ${
               seat.isOccupied
-                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-400'
+                ? seat.isAway
+                  ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-400'
+                  : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-400'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-950/50 dark:bg-emerald-950/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30'
             } ${isSelected ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 border-indigo-600 dark:border-indigo-400 scale-105 z-10' : ''} ${
               !isActive ? 'opacity-20 cursor-not-allowed pointer-events-none' : 'opacity-100 cursor-pointer'
             } ${isSearchMatch ? 'animate-pulse-ring ring-2 ring-violet-500 scale-110' : ''}`}
-            title={`Seat ${seat.number} (${seat.isOccupied ? `Occupied by ${seat.studentRollNo || 'Student'}` : 'Available'})`}
+            title={
+              seat.isOccupied
+                ? seat.isAway
+                  ? `Seat ${seat.number} (Student temporarily away - went away at ${new Date(seat.awayAt || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+                  : `Seat ${seat.number} (Occupied by ${seat.studentRollNo || 'Student'})`
+                : `Seat ${seat.number} (Available)`
+            }
           >
             {seat.isOccupied ? (
               <div className="flex flex-col items-center justify-center leading-none">
                 <span className="text-[6px] opacity-60 font-medium">#{seat.number}</span>
                 <span className="text-[8px] font-extrabold tracking-tight mt-0.5 truncate max-w-full px-0.5">
-                  {seat.studentRollNo || 'Occ'}
+                  {seat.isAway ? 'AWAY' : (seat.studentRollNo || 'Occ')}
                 </span>
               </div>
             ) : (
@@ -98,18 +106,26 @@ export const SeatMap: React.FC<SeatMapProps> = ({
               onClick={() => onSeatSelect(seat)}
               className={`relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg border text-[10px] sm:text-xs font-semibold sm:font-bold transition-all duration-200 ${
                 seat.isOccupied
-                  ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900/30 dark:bg-rose-950/20 dark:text-rose-400'
+                  ? seat.isAway
+                    ? 'border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-900/30 dark:bg-amber-950/20 dark:text-amber-400'
+                    : 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900/30 dark:bg-rose-950/20 dark:text-rose-400'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-950/30 dark:bg-emerald-950/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30'
               } ${isSelected ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 border-indigo-600 dark:border-indigo-400 scale-105 z-10' : ''} ${
                 !isActive ? 'opacity-25' : 'opacity-100 cursor-pointer'
               } ${isSearchMatch ? 'animate-pulse-ring ring-2 ring-violet-500 scale-110' : ''}`}
-              title={`Seat ${seat.number} (${seat.isOccupied ? `Occupied by ${seat.studentRollNo || 'Student'}` : 'Available'})`}
+              title={
+                seat.isOccupied
+                  ? seat.isAway
+                    ? `Seat ${seat.number} (Student temporarily away - went away at ${new Date(seat.awayAt || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+                    : `Seat ${seat.number} (Occupied by ${seat.studentRollNo || 'Student'})`
+                  : `Seat ${seat.number} (Available)`
+              }
             >
               {seat.isOccupied ? (
                 <div className="flex flex-col items-center justify-center leading-none">
                   <span className="text-[5px] sm:text-[6px] opacity-60 font-medium">#{seat.number}</span>
                   <span className="text-[7px] sm:text-[8px] font-extrabold tracking-tight mt-0.5 truncate max-w-full px-0.5">
-                    {seat.studentRollNo || 'Occ'}
+                    {seat.isAway ? 'AWAY' : (seat.studentRollNo || 'Occ')}
                   </span>
                 </div>
               ) : (
@@ -195,8 +211,12 @@ export const SeatMap: React.FC<SeatMapProps> = ({
             <span>Available</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-rose-50 border border-rose-200 dark:bg-rose-950/20 dark:border-rose-800" />
+            <span className="h-3 w-3 rounded bg-rose-50 border border-rose-200 dark:bg-rose-900/20 dark:border-rose-800" />
             <span>Occupied</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded bg-amber-50 border border-amber-200 dark:bg-amber-900/20 dark:border-amber-800" />
+            <span>Temporarily Away</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded border-2 border-indigo-600 dark:border-indigo-400" />

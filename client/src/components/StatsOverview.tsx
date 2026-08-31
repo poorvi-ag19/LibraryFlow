@@ -10,7 +10,7 @@ export const StatsOverview: React.FC<StatsOverviewProps> = ({ stats }) => {
   const { totalSeats, occupiedSeats, availableSeats, occupancyRate } = stats;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {/* Total Seats Card */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
